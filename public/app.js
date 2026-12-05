@@ -14,12 +14,19 @@ const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // ---------- API ----------
+// En ligne, le serveur est une fonction Supabase : on s'identifie avec un jeton gardé dans le navigateur.
+const API = window.ZAHR_API || "";
+const TOKEN_KEY = "zahr-token";
+const authHeaders = () => {
+  const t = localStorage.getItem(TOKEN_KEY);
+  return t ? { "x-zahr-token": t } : {};
+};
 async function api(path, opts = {}) {
   const isForm = opts.body instanceof FormData;
-  const res = await fetch(path, {
+  const res = await fetch(API + path, {
     credentials: "same-origin",
     ...opts,
-    headers: opts.body && !isForm ? { "Content-Type": "application/json" } : {},
+    headers: { ...authHeaders(), ...(opts.body && !isForm ? { "Content-Type": "application/json" } : {}) },
     body: opts.body && !isForm ? JSON.stringify(opts.body) : opts.body,
   });
   if (res.status === 401 && path !== "/api/login") {
@@ -419,6 +426,7 @@ async function renderProfile() {
   if (!$("statsCard").classList.contains("hidden")) fillStats(me);
   $("logout").onclick = async () => {
     await api("/api/logout", { method: "POST" }).catch(() => {});
+    localStorage.removeItem(TOKEN_KEY);
     location.reload();
   };
 }
@@ -533,10 +541,10 @@ async function ask() {
   };
 
   try {
-    const res = await fetch(`/api/convs/${state.conv.id}/ask`, {
+    const res = await fetch(`${API}/api/convs/${state.conv.id}/ask`, {
       method: "POST",
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
       body: JSON.stringify({ text, mode, deep, fileIds }),
     });
     if (!res.ok) {
@@ -641,6 +649,7 @@ $("loginForm").onsubmit = async (e) => {
   try {
     const r = await api("/api/login", { method: "POST", body });
     if (r.needInvite) return setCreating(true, r.name);
+    if (r.token) localStorage.setItem(TOKEN_KEY, r.token);
     setCreating(false);
     await start();
   } catch (err) {

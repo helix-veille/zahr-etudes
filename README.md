@@ -36,16 +36,17 @@ Puis ouvre http://localhost:3000.
 
 **Première connexion de chaque personne :** elle tape son prénom et un code secret qu'elle choisit. L'appli voit que le prénom est nouveau, demande le code d'invitation (`APP_CODE`) et crée son espace. Les fois suivantes, il suffit du prénom et du code secret. Une fois 2 espaces créés, le groupe est complet.
 
-## 2. Mettre en ligne pour tes amis
+## 2. Mettre en ligne gratuitement
 
-Il faut un hébergeur qui garde un dossier `data/` entre les redémarrages. C'est là que sont stockés les discussions et les quotas.
+Le site est sur **GitHub Pages** (dossier `public/`) et le serveur est une **fonction Supabase** (`supabase/functions/zahr-etudes/index.ts`), offre gratuite. La clé reste dans Supabase, jamais dans le site.
 
-**Railway** (le plus simple, environ 5 $/mois) :
-1. Mets le projet sur GitHub. Le `.gitignore` exclut déjà `.env` et `data/`.
-2. Sur railway.app : *New Project* > *Deploy from GitHub repo*.
-3. Dans *Variables*, ajoute les mêmes valeurs que dans ton `.env` (dont `ANTHROPIC_WORKSPACE_ID`), plus `DATA_DIR=/data`.
-4. Ajoute un *Volume* monté sur `/data`.
-5. *Settings* > *Networking* > *Generate Domain* : c'est le lien à envoyer à tes amis.
+1. Supabase > *Edge Functions* > *Deploy a new function* > via l'éditeur : nom `zahr-etudes`, colle le contenu de `index.ts`, puis décoche **Verify JWT**.
+2. *Edge Functions* > *Secrets* : `ZAHR_ANTHROPIC_API_KEY`, `ZAHR_WORKSPACE_ID`, `ZAHR_APP_CODE` (et `ZAHR_MONTHLY_BUDGET_USD`… si tu veux changer 50 / 100 / 190).
+3. Dans `public/config.js`, mets l'adresse de la fonction : `https://<projet>.supabase.co/functions/v1/zahr-etudes`.
+4. Envoie sur GitHub : le site se publie tout seul (onglet *Actions*).
+
+Les comptes, discussions et compteurs sont rangés dans un dossier privé `zahr-etudes` du *Storage* Supabase, créé automatiquement.
+Une réponse ne peut pas durer plus de 2 min 15 sur l'offre gratuite : au-delà, l'appli demande de découper la question.
 
 ### Raccourci sur le téléphone
 
