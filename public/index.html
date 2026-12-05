@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ZAHR Études — ton tuteur IA</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#4E6B5B" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="ZAHR Études" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@500;600;700&display=swap" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <!-- Logo ZAHR réutilisable -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs><g id="petals">
+      <path class="p1" d="M128 120L103.72 82.85A29 29 0 1 1 152.28 82.85Z"/>
+      <path class="p2" d="M136 128L173.15 103.72A29 29 0 1 1 173.15 152.28Z"/>
+      <path class="p3" d="M128 136L152.28 173.15A29 29 0 1 1 103.72 173.15Z"/>
+      <path class="p4" d="M120 128L82.85 152.28A29 29 0 1 1 82.85 103.72Z"/>
+    </g></defs>
+  </svg>
+
+  <!-- ===== Connexion ===== -->
+  <section id="login" class="login hidden">
+    <div class="login-glow"></div>
+    <form id="loginForm" class="login-card">
+      <div class="mark big"><svg viewBox="34 34 188 188"><use href="#petals"/></svg></div>
+      <h1>ZAHR <span>Études</span></h1>
+      <p class="sub" id="loginSub">Ton tuteur IA pour réviser malin.</p>
+      <label>Ton prénom <input id="loginName" autocomplete="username" placeholder="Ex. : Lina" maxlength="30" required /></label>
+      <label id="inviteField" class="hidden">Code d'invitation du groupe
+        <input id="loginInvite" autocomplete="off" placeholder="Demande-le à Redha" />
+      </label>
+      <label><span id="codeLabel">Ton code secret</span>
+        <input id="loginCode" type="password" autocomplete="current-password" required />
+      </label>
+      <button type="submit" class="btn primary" id="loginBtn">Entrer</button>
+      <button type="button" class="back hidden" id="loginBack">← Ce n'est pas moi</button>
+      <p id="loginError" class="error"></p>
+    </form>
+  </section>
+
+  <!-- ===== Application ===== -->
+  <div id="app" class="app hidden">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="mark"><svg viewBox="34 34 188 188"><use href="#petals"/></svg></div>
+        <span>ZAHR <em>Études</em></span>
+        <button class="icon only-mobile" id="closeSidebar" aria-label="Fermer">✕</button>
+      </div>
+      <button id="newConv" class="btn new-chat"><span>＋</span> Nouvelle discussion</button>
+      <button id="openStudio" class="studio-card">
+        <span class="studio-card-title"><span class="mark mini"><svg viewBox="34 34 188 188"><use href="#petals"/></svg></span> Logo ZAHR en 3D</span>
+        <span class="studio-card-text">Pour savoir combien de <b>questions il te reste aujourd'hui</b> et combien de <b>budget tu as utilisé ce mois-ci</b>, ouvre le logo 3D et <b>appuie dessus</b> 👆</span>
+      </button>
+
+      <div class="side-scroll">
+        <h3>Discussions</h3>
+        <ul id="convList" class="list"></ul>
+
+        <h3>Ma bibliothèque <span id="fileCount"></span></h3>
+        <ul id="fileList" class="list files"></ul>
+        <p id="noFiles" class="hint">Tes PDF et captures apparaîtront ici. Tu peux les réutiliser dans n'importe quelle discussion.</p>
+      </div>
+
+      <div class="profile" id="profile"></div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+
+    <main class="main">
+      <header class="topbar">
+        <button id="menuBtn" class="icon only-mobile" aria-label="Menu">☰</button>
+        <h2 id="convTitle"></h2>
+        <div class="xp-pill" id="xpPill" title="Tes points d'expérience"></div>
+      </header>
+
+      <div id="scroller" class="scroller">
+        <!-- Accueil -->
+        <section id="welcome" class="welcome">
+          <div class="mark huge float"><svg viewBox="34 34 188 188"><use href="#petals"/></svg></div>
+          <h1 id="greeting">Salut 👋</h1>
+          <p class="sub">On révise quoi aujourd'hui ? Envoie un cours, une capture, ou pose ta question.</p>
+          <div class="suggestions" id="suggestions">
+            <button data-mode="qcm" data-text="Fais-moi un QCM sur ce cours"><b>🎯 Teste-moi</b><span>Un QCM interactif avec score</span></button>
+            <button data-mode="explique" data-text="Explique-moi ce chapitre simplement"><b>🧠 Explique-moi</b><span>Comme si j'avais 12 ans</span></button>
+            <button data-mode="fiche" data-text="Fais-moi une fiche de révision"><b>📝 Fiche de révision</b><span>L'essentiel en une page</span></button>
+            <button data-mode="corrige" data-text="Corrige mon exercice"><b>✏️ Corrige-moi</b><span>Envoie une photo de ta copie</span></button>
+          </div>
+        </section>
+
+        <div id="messages" class="messages"></div>
+      </div>
+
+      <!-- Zone de saisie -->
+      <div class="composer-wrap" id="composerWrap">
+        <form id="askForm" class="composer">
+          <div id="attached" class="chips"></div>
+          <textarea id="question" rows="1" placeholder="Demande n'importe quoi à Zahr…"></textarea>
+          <div class="composer-row">
+            <div class="plus-wrap">
+              <button type="button" id="plusBtn" class="round ghost" title="Ajouter des fichiers">＋</button>
+              <div class="menu hidden" id="plusMenu">
+                <button type="button" id="uploadBtn">📎 Importer des PDF ou images</button>
+                <button type="button" id="libraryBtn">📚 Choisir dans ma bibliothèque</button>
+                <div class="menu-hint">Astuce : colle une capture avec Ctrl+V</div>
+              </div>
+            </div>
+            <input type="file" id="fileInput" multiple accept="application/pdf,image/png,image/jpeg,image/gif,image/webp" hidden />
+            <div class="modes" id="modes">
+              <button type="button" data-mode="question" class="on">💬 Libre</button>
+              <button type="button" data-mode="explique">🧠 Explique</button>
+              <button type="button" data-mode="fiche">📝 Fiche</button>
+              <button type="button" data-mode="qcm">🎯 QCM</button>
+              <button type="button" data-mode="corrige">✏️ Corrige</button>
+            </div>
+            <label class="deep" title="Zahr prend plus de temps pour raisonner (un peu plus cher)">
+              <input type="checkbox" id="deep" /><span>✨ Réfléchir plus</span>
+            </label>
+            <button type="submit" id="sendBtn" class="round send" title="Envoyer" aria-label="Envoyer">
+              <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 4l7 7-1.4 1.4L13 7.8V20h-2V7.8l-4.6 4.6L5 11z"/></svg>
+            </button>
+          </div>
+        </form>
+        <p class="disclaimer">Zahr peut se tromper : vérifie les points importants dans ton cours.</p>
+      </div>
+
+      <!-- Rubrique : logo 3D -->
+      <section id="studio" class="studio hidden">
+        <div id="stage" class="stage"></div>
+        <div class="studio-top">
+          <div>
+            <h2>ZAHR <span>en 3D</span></h2>
+            <p>Appuie sur le logo pour voir tes questions restantes et ton budget du mois</p>
+          </div>
+          <button class="studio-close" id="closeStudio" title="Retour au chat">✕</button>
+        </div>
+        <div class="studio-bar">
+          <div class="themes" id="themes"></div>
+          <button class="pill" id="toggleTile">◼ Tuile : oui</button>
+          <button class="pill" id="snap">📸 Télécharger l'image</button>
+        </div>
+        <div class="studio-loading" id="studioLoading">Chargement de la 3D…</div>
+        <div class="tap-hint hidden" id="tapHint">👆 Appuie sur le logo</div>
+        <div class="stats-card hidden" id="statsCard">
+          <div class="stats-head"><strong>Tes compteurs</strong><button id="closeStats" title="Fermer">✕</button></div>
+          <div id="statsBody"></div>
+        </div>
+      </section>
+
+      <div class="drop-overlay hidden" id="dropOverlay"><div>📥 Lâche tes fichiers ici</div></div>
+    </main>
+  </div>
+
+  <!-- Bibliothèque -->
+  <dialog id="libraryDialog" class="dialog">
+    <form method="dialog">
+      <h3>📚 Ma bibliothèque</h3>
+      <p class="sub">Coche les documents à donner à Zahr pour cette discussion.</p>
+      <ul id="libraryList" class="list picker"></ul>
+      <div class="dialog-row">
+        <button class="btn" value="cancel">Fermer</button>
+        <button class="btn primary" id="libraryOk" value="ok">Ajouter</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+  <canvas id="confetti" class="confetti"></canvas>
+</body>
+</html>
