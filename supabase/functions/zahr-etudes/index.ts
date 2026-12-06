@@ -6,7 +6,7 @@
 //   ZAHR_ANTHROPIC_API_KEY  la clé sk-ant-… (console.anthropic.com)
 //   ZAHR_WORKSPACE_ID       l'identifiant wrkspc_… de l'espace de travail de la clé
 //   ZAHR_APP_CODE           le code d'invitation du groupe (inventé par toi)
-// Facultatifs : ZAHR_MAX_USERS (2), ZAHR_DAILY_QUESTIONS (30), ZAHR_MONTHLY_BUDGET_USD (50),
+// Facultatifs : ZAHR_MAX_USERS (4), ZAHR_DAILY_QUESTIONS (30), ZAHR_MONTHLY_BUDGET_USD (50),
 //   ZAHR_GROUP_MONTHLY_BUDGET_USD (100), ZAHR_TOTAL_BUDGET_USD (190).
 // Réglage de la fonction : décocher « Verify JWT » (l'appli a ses propres comptes).
 import Anthropic, { toFile } from "npm:@anthropic-ai/sdk@1.17.0";
@@ -18,7 +18,7 @@ const DAILY_QUESTIONS = Number(env("DAILY_QUESTIONS", "30"));
 const MONTHLY_BUDGET_USD = Number(env("MONTHLY_BUDGET_USD", "50"));
 const GROUP_MONTHLY_BUDGET_USD = Number(env("GROUP_MONTHLY_BUDGET_USD", "100"));
 const TOTAL_BUDGET_USD = Number(env("TOTAL_BUDGET_USD", "190"));
-const MAX_USERS = Number(env("MAX_USERS", "2"));
+const MAX_USERS = Number(env("MAX_USERS", "4"));
 const APP_CODE = env("APP_CODE");
 const PRICE = { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 }; // $ par million de tokens
 // L'hébergement gratuit coupe une réponse au bout de 150 s : on s'arrête proprement avant.

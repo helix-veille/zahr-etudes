@@ -1,6 +1,6 @@
 # ZAHR Études — tuteur IA pour réviser
 
-Un chat façon Claude, aux couleurs de ZAHR, pour 2 personnes qui partagent ta clé API Claude.
+Un chat façon Claude, aux couleurs de ZAHR, pour 4 personnes qui partagent ta clé API Claude.
 
 - Import de PDF et de captures d'écran : bouton ＋, glisser-déposer, ou **Ctrl+V** pour coller une capture.
 - Modes : question libre, *Explique-moi*, *Fiche de révision*, **QCM interactif** (clics, score, confettis) et *Corrige mon exercice*.
@@ -25,7 +25,7 @@ copy .env.example .env
 Ouvre `.env` et remplis :
 - `ANTHROPIC_API_KEY` : ta clé, à créer sur console.anthropic.com > API Keys ;
 - `APP_CODE` : un code d'invitation que tu inventes et que tu donnes à tes amis ;
-- `MAX_USERS` : le nombre maximum de personnes (2) ;
+- `MAX_USERS` : le nombre maximum de personnes (4) ;
 - `DAILY_QUESTIONS` et `MONTHLY_BUDGET_USD` : les limites par personne.
 
 ```powershell

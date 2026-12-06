@@ -28,7 +28,7 @@ const PRICE = { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 };
 // Chacun crée son espace avec son prénom et son propre code secret.
 // Le code d'invitation (APP_CODE) empêche des inconnus d'utiliser ta clé.
 const APP_CODE = String(process.env.APP_CODE || "").trim();
-const MAX_USERS = Number(process.env.MAX_USERS || 2);
+const MAX_USERS = Number(process.env.MAX_USERS || 4);
 if (!APP_CODE) {
   console.error("⚠️  Remplis APP_CODE (le code d'invitation du groupe) dans le fichier .env");
   process.exit(1);
