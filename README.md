@@ -1,6 +1,6 @@
 # ZAHR Études — tuteur IA pour réviser
 
-Un chat façon Claude, aux couleurs de ZAHR, pour 4 personnes qui partagent ta clé API Claude.
+Un chat façon Claude, aux couleurs de ZAHR, pour 5 personnes qui partagent ta clé API Claude.
 
 - Import de PDF et de captures d'écran : bouton ＋, glisser-déposer, ou **Ctrl+V** pour coller une capture.
 - Modes : question libre, *Explique-moi*, *Fiche de révision*, **QCM interactif** (clics, score, confettis) et *Corrige mon exercice*.
@@ -25,7 +25,7 @@ copy .env.example .env
 Ouvre `.env` et remplis :
 - `ANTHROPIC_API_KEY` : ta clé, à créer sur console.anthropic.com > API Keys ;
 - `APP_CODE` : un code d'invitation que tu inventes et que tu donnes à tes amis ;
-- `MAX_USERS` : le nombre maximum de personnes (4) ;
+- `MAX_USERS` : le nombre maximum de personnes (5) ;
 - `DAILY_QUESTIONS` et `MONTHLY_BUDGET_USD` : les limites par personne.
 
 ```powershell
@@ -34,7 +34,7 @@ npm start
 
 Puis ouvre http://localhost:3000.
 
-**Première connexion de chaque personne :** elle tape son prénom et un code secret qu'elle choisit. L'appli voit que le prénom est nouveau, demande le code d'invitation (`APP_CODE`) et crée son espace. Les fois suivantes, il suffit du prénom et du code secret. Une fois 2 espaces créés, le groupe est complet.
+**Première connexion de chaque personne :** elle tape son prénom et un code secret qu'elle choisit. L'appli voit que le prénom est nouveau, demande le code d'invitation (`APP_CODE`) et crée son espace. Les fois suivantes, il suffit du prénom et du code secret. Une fois 5 espaces créés, le groupe est complet.
 
 ## 2. Mettre en ligne gratuitement
 
