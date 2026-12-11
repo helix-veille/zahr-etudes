@@ -316,3 +316,4 @@ details.thinking div { white-space: pre-wrap; margin-top: 0.5rem; padding-left: 
   .print-area li { margin: 0.3em 0; }
   .print-area button { display: none; }
 }
+.pdf-btn.ready { display: block; margin-top: 0.9rem; font-size: 0.95rem; font-weight: 600; color: var(--night); background: var(--leaf); border-color: var(--leaf); border-radius: 14px; padding: 0.75rem 1.2rem; box-shadow: 0 10px 24px -14px rgba(78, 107, 91, 0.6); }

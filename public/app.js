@@ -357,8 +357,14 @@ function addAssistantMessage(m) {
       d.querySelector("div").textContent = t;
     },
     setText(text, final) {
-      renderRich(el.querySelector(".content"), text, final);
-      if (final) el.querySelector(".pdf-btn").classList.remove("hidden");
+      // [[PDF]] : Zahr signale que la réponse est un document demandé en PDF
+      const asked = /\[\[PDF\]\]/i.test(text);
+      renderRich(el.querySelector(".content"), text.replace(/\[\[PDF\]\]/gi, "").replace(/\[\[?P?D?F?\]?$/i, ""), final);
+      if (!final) return;
+      const btn = el.querySelector(".pdf-btn");
+      btn.classList.remove("hidden");
+      btn.classList.toggle("ready", asked);
+      btn.textContent = asked ? "📄 Ton PDF est prêt · Télécharger" : "⬇ Télécharger en PDF";
     },
     setHtml(html) { el.querySelector(".content").innerHTML = html; },
     setSources(blocks) { el.querySelector(".src").innerHTML = sourcesHtml(blocks); },
