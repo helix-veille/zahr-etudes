@@ -6,23 +6,25 @@
 //   ZAHR_ANTHROPIC_API_KEY  la clé sk-ant-… (console.anthropic.com)
 //   ZAHR_WORKSPACE_ID       l'identifiant wrkspc_… de l'espace de travail de la clé
 //   ZAHR_APP_CODE           le code d'invitation du groupe (inventé par toi)
-// Facultatifs : ZAHR_MAX_USERS (5), ZAHR_DAILY_QUESTIONS (30), ZAHR_MONTHLY_BUDGET_USD (50),
-//   ZAHR_GROUP_MONTHLY_BUDGET_USD (100), ZAHR_TOTAL_BUDGET_USD (190).
+// Facultatifs : ZAHR_MAX_USERS (5), ZAHR_GROUP_MONTHLY_BUDGET_USD (100).
+// Seule limite d'usage : le budget du groupe par mois. Pas de quota par jour ni par personne.
 // Réglage de la fonction : décocher « Verify JWT » (l'appli a ses propres comptes).
 import Anthropic, { toFile } from "npm:@anthropic-ai/sdk@1.17.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const env = (k: string, d = "") => String(Deno.env.get("ZAHR_" + k) ?? Deno.env.get(k) ?? d).trim();
 const MODEL = "claude-opus-5-5";
-const DAILY_QUESTIONS = Number(env("DAILY_QUESTIONS", "30"));
-const MONTHLY_BUDGET_USD = Number(env("MONTHLY_BUDGET_USD", "50"));
 const GROUP_MONTHLY_BUDGET_USD = Number(env("GROUP_MONTHLY_BUDGET_USD", "100"));
-const TOTAL_BUDGET_USD = Number(env("TOTAL_BUDGET_USD", "190"));
 const MAX_USERS = Number(env("MAX_USERS", "5"));
 const APP_CODE = env("APP_CODE");
 const PRICE = { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 }; // $ par million de tokens
-// L'hébergement gratuit coupe une réponse au bout de 150 s : on s'arrête proprement avant.
-const TIME_LIMIT_MS = 135_000;
+// L'hébergement gratuit coupe une connexion au bout de 150 s : on s'arrête juste avant et
+// l'appli relance toute seule la suite. Une réponse n'a donc plus de durée maximale.
+const TIME_LIMIT_MS = 120_000;
+const CONTINUE_PROMPT =
+  "Ta réponse a été interrompue pour une raison technique. Reprends exactement au caractère où tu t'es arrêté " +
+  "(même au milieu d'une phrase, d'un mot, d'une formule ou d'un bloc de code), sans rien répéter, sans phrase de " +
+  "transition ni commentaire, et va jusqu'au bout de la réponse.";
 
 const WORKSPACE_ID = env("WORKSPACE_ID") || env("ANTHROPIC_WORKSPACE_ID");
 const client = new Anthropic({
@@ -286,15 +288,12 @@ async function me(key: string, display: string) {
     name: display,
     key,
     questionsToday: u.usage.questions,
-    dailyLimit: DAILY_QUESTIONS,
     spentThisMonth: u.usage.spent,
-    monthlyBudget: MONTHLY_BUDGET_USD,
     spentTotal: u.usage.total,
     group: {
       spentThisMonth: g.spent,
       monthlyBudget: GROUP_MONTHLY_BUDGET_USD,
       spentTotal: g.total,
-      totalBudget: TOTAL_BUDGET_USD,
     },
   });
 }
@@ -338,17 +337,14 @@ async function ask(key: string, convId: string, req: Request) {
   const deep = Boolean(b?.deep);
   const wanted: string[] = Array.isArray(b?.fileIds) ? b.fileIds : [];
   if (!text && wanted.length === 0) return fail("Message vide");
+  // Suite d'une réponse interrompue par la limite de 150 s : l'appli renvoie ce qui est déjà écrit.
+  const partial = typeof b?.partial === "string" ? b.partial : "";
+  const segment = Math.max(0, Number(b?.segment) || 0);
+  const priorCost = Math.max(0, Number(b?.priorCost) || 0);
 
-  const u = ud.usage;
   const g = await getGroup();
-  if (u.questions >= DAILY_QUESTIONS)
-    return fail(`Limite de ${DAILY_QUESTIONS} questions par jour atteinte. Reviens demain !`, 429);
-  if (g.total >= TOTAL_BUDGET_USD)
-    return fail(`Le crédit total prévu (${TOTAL_BUDGET_USD} $) est épuisé. Demande à Redha de recharger.`, 429);
   if (g.spent >= GROUP_MONTHLY_BUDGET_USD)
     return fail(`Le budget du groupe pour ce mois (${GROUP_MONTHLY_BUDGET_USD} $) est atteint. Il se réinitialise le 1er du mois.`, 429);
-  if (u.spent >= MONTHLY_BUDGET_USD)
-    return fail(`Ton budget du mois est atteint (${MONTHLY_BUDGET_USD} $). Il se réinitialise le 1er du mois.`, 429);
 
   const newFiles = wanted.map((id) => ud.files.find((f: Json) => f.id === id)).filter((f: Json) => f && !conv.docIds.includes(f.id));
   const content: Json[] = [];
@@ -373,17 +369,29 @@ async function ask(key: string, convId: string, req: Request) {
       };
       const live: Json = {};
       let charged = false;
+      let segText = "";
+      const messages: Json[] = [...conv.messages, userMessage];
+      if (partial) messages.push({ role: "assistant", content: partial }, { role: "user", content: CONTINUE_PROMPT });
+      // Si un passage entier est parti en réflexion sans rien écrire, on réfléchit moins au suivant.
+      const effort = segment > 0 && !partial ? "low" : deep ? "high" : "medium";
+      const toBeContinued = async (cost: number) => {
+        await charge(key, cost);
+        charged = true;
+        if (!segText && !partial && segment >= 2) {
+          send({ type: "error", error: "Zahr n'arrive pas à démarrer sa réponse. Réessaie, ou découpe ta question." });
+        } else send({ type: "continue", cost });
+      };
       try {
         const stream = client.beta.messages.stream({
           model: MODEL,
-          max_tokens: 16000,
+          max_tokens: 64000,
           betas: ["server-side-fallback-2026-07-01"],
           fallbacks: "default", // si Opus refuse par erreur, un autre modèle prend le relais
           thinking: { type: "adaptive", display: "summarized" },
-          output_config: { effort: deep ? "high" : "medium" },
+          output_config: { effort },
           cache_control: { type: "ephemeral" }, // relire les PDF coûte ~20× moins cher
           system: SYSTEM_PROMPT,
-          messages: [...conv.messages, userMessage],
+          messages,
         } as Json);
         let timedOut = false;
         for await (const event of stream as Json) {
@@ -392,8 +400,10 @@ async function ask(key: string, convId: string, req: Request) {
             for (const [k, v] of Object.entries(event.usage)) if (typeof v === "number") live[k] = v;
           }
           if (event.type === "content_block_delta") {
-            if (event.delta.type === "text_delta") send({ type: "text", text: event.delta.text });
-            else if (event.delta.type === "thinking_delta") send({ type: "thinking", text: event.delta.thinking });
+            if (event.delta.type === "text_delta") {
+              segText += event.delta.text;
+              send({ type: "text", text: event.delta.text });
+            } else if (event.delta.type === "thinking_delta") send({ type: "thinking", text: event.delta.thinking });
           }
           if (Date.now() - started > TIME_LIMIT_MS) {
             timedOut = true;
@@ -402,18 +412,20 @@ async function ask(key: string, convId: string, req: Request) {
           }
         }
         if (timedOut) {
-          send({
-            type: "error",
-            error: "Réponse trop longue pour l'hébergement gratuit (2 min 15 max). Demande une version plus courte, ou découpe ta question en plusieurs.",
-          });
+          await toBeContinued(costOf(live));
           return;
         }
         const msg = await stream.finalMessage();
-        const cost = costOf(msg.usage);
-        await charge(key, cost, true);
+        if (msg.stop_reason === "max_tokens") {
+          await toBeContinued(costOf(msg.usage));
+          return;
+        }
+        const segCost = costOf(msg.usage);
+        await charge(key, segCost, true);
         charged = true;
+        const cost = priorCost + segCost;
 
-        const blocks: Json[] = [];
+        const blocks: Json[] = partial ? [{ text: partial, cites: [] }] : [];
         let thinking = "";
         for (const blk of msg.content as Json[]) {
           if (blk.type === "text") {
@@ -432,13 +444,15 @@ async function ask(key: string, convId: string, req: Request) {
         }
         if (msg.stop_reason === "refusal")
           blocks.push({ text: "\n\n*Claude a refusé de répondre à cette demande. Essaie de la reformuler.*", cites: [] });
-        else if (msg.stop_reason === "max_tokens") blocks.push({ text: "\n\n*(Réponse coupée car trop longue.)*", cites: [] });
-
         let title = conv.title;
         await updateUser(key, (fresh) => {
           const c = fresh.convs.find((x: Json) => x.id === convId);
           if (!c) return;
-          c.messages.push(userMessage, { role: "assistant", content: msg.content });
+          const finalText = (msg.content as Json[]).filter((x) => x.type === "text").map((x) => x.text).join("");
+          c.messages.push(
+            userMessage,
+            partial ? { role: "assistant", content: [{ type: "text", text: partial + finalText }] } : { role: "assistant", content: msg.content },
+          );
           c.docIds.push(...newFiles.map((f: Json) => f.id));
           c.display.push(
             { role: "user", text, mode, files: newFiles.map((f: Json) => f.name) },

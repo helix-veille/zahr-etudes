@@ -541,11 +541,16 @@ async function ask() {
   };
 
   try {
+    // Le serveur gratuit coupe une connexion au bout de 2 min : quand il dit « continue »,
+    // on relance tout de suite la suite. La réponse n'a donc pas de durée maximale.
+    let finished = false;
+    let priorCost = 0;
+    for (let segment = 0; !finished; segment++) {
     const res = await fetch(`${API}/api/convs/${state.conv.id}/ask`, {
       method: "POST",
       credentials: "same-origin",
       headers: { ...authHeaders(), "Content-Type": "application/json" },
-      body: JSON.stringify({ text, mode, deep, fileIds }),
+      body: JSON.stringify(segment ? { text, mode, deep, fileIds, partial: answer, segment, priorCost } : { text, mode, deep, fileIds }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -554,7 +559,7 @@ async function ask() {
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buf = "";
-    let finished = false;
+    let again = false;
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
@@ -568,6 +573,7 @@ async function ask() {
         if (ev.type === "text") { answer += ev.text; repaint(); }
         else if (ev.type === "thinking") { thinking += ev.text; repaint(); }
         else if (ev.type === "error") throw new Error(ev.error);
+        else if (ev.type === "continue") { again = true; priorCost += ev.cost || 0; }
         else if (ev.type === "done") {
           finished = true;
           await new Promise(requestAnimationFrame);
@@ -578,7 +584,8 @@ async function ask() {
         }
       }
     }
-    if (!finished) throw new Error("La connexion a été coupée avant la fin de la réponse.");
+    if (!finished && !again) throw new Error("La connexion a été coupée avant la fin de la réponse.");
+    }
     bumpStreak();
     addXp(2);
     state.conv = await api(`/api/convs/${state.conv.id}`);
@@ -764,39 +771,29 @@ async function openStudio() {
     $("studioLoading").textContent = "Impossible de charger la 3D (connexion internet ?).";
   }
 }
-// Appuyer sur le logo révèle (ou cache) les compteurs : questions du jour et budget du mois.
+// Appuyer sur le logo révèle (ou cache) les compteurs : ton usage et le budget du groupe.
 const money = (n) => n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " $";
 function fillStats(me) {
-  const left = Math.max(0, me.dailyLimit - me.questionsToday);
-  const qPct = Math.min(100, (left / me.dailyLimit) * 100);
-  const used = Math.min(100, (me.spentThisMonth / me.monthlyBudget) * 100);
-  const remaining = Math.max(0, me.monthlyBudget - me.spentThisMonth);
-  const mood =
-    left === 0 ? "Plus de questions pour aujourd'hui, repose-toi 😴" :
-    left <= 5 ? "Attention, il t'en reste peu aujourd'hui !" : "Tu as de quoi réviser 💪";
+  const g = me.group;
+  const gUsed = Math.min(100, (g.spentThisMonth / g.monthlyBudget) * 100);
+  const gLeft = Math.max(0, g.monthlyBudget - g.spentThisMonth);
   $("statsBody").innerHTML = `
     <div class="stat-block">
-      <div class="stat-label">Questions restantes aujourd'hui</div>
-      <div class="stat-big">${left}<small> / ${me.dailyLimit}</small></div>
-      <div class="meter"><div style="width:${qPct}%"></div></div>
-      <div class="stat-note">${mood} · remise à zéro demain</div>
+      <div class="stat-label">Questions posées aujourd'hui</div>
+      <div class="stat-big">${me.questionsToday}</div>
+      <div class="stat-note">Aucune limite de questions ni de longueur de réponse 💪</div>
     </div>
     <div class="stat-block">
-      <div class="stat-label">Budget utilisé ce mois-ci</div>
-      <div class="stat-big">${money(me.spentThisMonth)}<small> / ${money(me.monthlyBudget)}</small></div>
-      <div class="meter ${used > 80 ? "warn" : ""}"><div style="width:${used}%"></div></div>
-      <div class="stat-note">Il reste ${money(remaining)} · remise à zéro le 1er du mois</div>
+      <div class="stat-label">Ce que tu as utilisé ce mois-ci</div>
+      <div class="stat-big">${money(me.spentThisMonth)}</div>
+      <div class="stat-note">Pas de plafond personnel · seul le budget du groupe compte</div>
     </div>
-    ${me.group ? (() => {
-      const g = me.group;
-      const gUsed = Math.min(100, (g.spentThisMonth / g.monthlyBudget) * 100);
-      return `<div class="stat-block">
-        <div class="stat-label">Budget du groupe ce mois-ci</div>
-        <div class="stat-big">${money(g.spentThisMonth)}<small> / ${money(g.monthlyBudget)}</small></div>
-        <div class="meter ${gUsed > 80 ? "warn" : ""}"><div style="width:${gUsed}%"></div></div>
-        <div class="stat-note">Partagé par tout le groupe · crédit total utilisé : ${money(g.spentTotal)} / ${money(g.totalBudget)}</div>
-      </div>`;
-    })() : ""}`;
+    <div class="stat-block">
+      <div class="stat-label">Budget du groupe ce mois-ci</div>
+      <div class="stat-big">${money(g.spentThisMonth)}<small> / ${money(g.monthlyBudget)}</small></div>
+      <div class="meter ${gUsed > 80 ? "warn" : ""}"><div style="width:${gUsed}%"></div></div>
+      <div class="stat-note">Il reste ${money(gLeft)} pour tout le groupe · remise à zéro le 1er du mois</div>
+    </div>`;
 }
 function showStatsCard(on) {
   $("statsCard").classList.toggle("hidden", !on);

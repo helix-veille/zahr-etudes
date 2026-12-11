@@ -17,10 +17,8 @@ fs.mkdirSync(FILES_DIR, { recursive: true });
 
 // ---------- Configuration ----------
 const MODEL = "claude-opus-5-5";
-const DAILY_QUESTIONS = Number(process.env.DAILY_QUESTIONS || 30);
-const MONTHLY_BUDGET_USD = Number(process.env.MONTHLY_BUDGET_USD || 50); // par personne
+// Seule limite d'usage : le budget du groupe par mois. Pas de quota par jour ni par personne.
 const GROUP_MONTHLY_BUDGET_USD = Number(process.env.GROUP_MONTHLY_BUDGET_USD || 100); // tout le groupe
-const TOTAL_BUDGET_USD = Number(process.env.TOTAL_BUDGET_USD || 190); // depuis le début, tous mois confondus
 const PORT = Number(process.env.PORT || 3000);
 // Prix Claude Opus 5.5, en dollars par million de tokens.
 const PRICE = { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 };
@@ -245,15 +243,12 @@ app.get("/api/me", auth, (req, res) => {
     name: db.accounts[req.user].display,
     key: req.user,
     questionsToday: u.questions,
-    dailyLimit: DAILY_QUESTIONS,
     spentThisMonth: u.spent,
-    monthlyBudget: MONTHLY_BUDGET_USD,
     spentTotal: u.total,
     group: {
       spentThisMonth: groupUsage().spent,
       monthlyBudget: GROUP_MONTHLY_BUDGET_USD,
       spentTotal: groupUsage().total,
-      totalBudget: TOTAL_BUDGET_USD,
     },
   });
 });
@@ -426,25 +421,10 @@ app.post("/api/convs/:id/ask", auth, async (req, res) => {
   if (!text && wanted.length === 0) return res.status(400).json({ error: "Message vide" });
 
   const u = usageOf(req.user);
-  if (u.questions >= DAILY_QUESTIONS) {
-    return res.status(429).json({
-      error: `Limite de ${DAILY_QUESTIONS} questions par jour atteinte. Reviens demain !`,
-    });
-  }
   const g = groupUsage();
-  if (g.total >= TOTAL_BUDGET_USD) {
-    return res.status(429).json({
-      error: `Le crédit total prévu (${TOTAL_BUDGET_USD} $) est épuisé. Demande à Redha de recharger.`,
-    });
-  }
   if (g.spent >= GROUP_MONTHLY_BUDGET_USD) {
     return res.status(429).json({
       error: `Le budget du groupe pour ce mois (${GROUP_MONTHLY_BUDGET_USD} $) est atteint. Il se réinitialise le 1er du mois.`,
-    });
-  }
-  if (u.spent >= MONTHLY_BUDGET_USD) {
-    return res.status(429).json({
-      error: `Ton budget du mois est atteint (${MONTHLY_BUDGET_USD} $). Il se réinitialise le 1er du mois.`,
     });
   }
   if (busy.has(req.user)) {
@@ -613,7 +593,6 @@ app.listen(PORT, () => {
   console.log(`Espaces créés : ${Object.keys(db.accounts).length} / ${MAX_USERS}`);
   const g = groupUsage();
   console.log(
-    `Budget du groupe ce mois : ${g.spent.toFixed(2)} / ${GROUP_MONTHLY_BUDGET_USD} $ · ` +
-      `total : ${g.total.toFixed(2)} / ${TOTAL_BUDGET_USD} $ · par personne : ${MONTHLY_BUDGET_USD} $/mois`,
+    `Budget du groupe ce mois : ${g.spent.toFixed(2)} / ${GROUP_MONTHLY_BUDGET_USD} $ · total depuis le début : ${g.total.toFixed(2)} $`,
   );
 });
