@@ -312,6 +312,31 @@ function sourcesHtml(blocks) {
     .join("")}</div>`;
 }
 
+// Enregistre une réponse en PDF : on la recopie dans une page à part, puis on ouvre
+// la fenêtre d'impression du navigateur (« Enregistrer au format PDF »).
+function savePdf(el) {
+  const area = $("printArea");
+  const prev = el.previousElementSibling;
+  const question = prev?.classList.contains("user") ? prev.querySelector(".bubble")?.textContent.trim() || "" : "";
+  const date = new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  area.innerHTML = `<header class="print-head"><strong>ZAHR Études</strong><span>${esc(date)}</span></header>
+    ${question ? `<p class="print-q">${esc(question)}</p>` : ""}
+    <div class="answer"><div class="content"></div><div class="src"></div></div>`;
+  area.querySelector(".content").innerHTML = el.querySelector(".content").innerHTML;
+  area.querySelector(".src").innerHTML = el.querySelector(".src").innerHTML;
+  const oldTitle = document.title;
+  const name = (question || state.conv?.title || "Réponse").replace(/[\\/:*?"<>|\n\r]+/g, " ").trim().slice(0, 60);
+  document.title = `ZAHR Études - ${name}`;
+  document.body.classList.add("printing");
+  const done = () => {
+    document.body.classList.remove("printing");
+    document.title = oldTitle;
+    window.removeEventListener("afterprint", done);
+  };
+  window.addEventListener("afterprint", done);
+  window.print();
+}
+
 function addAssistantMessage(m) {
   const el = document.createElement("div");
   el.className = "msg assistant";
@@ -319,8 +344,10 @@ function addAssistantMessage(m) {
     <div class="answer">
       <details class="thinking hidden"><summary>💭 Voir le raisonnement</summary><div></div></details>
       <div class="content"></div><div class="src"></div><div class="meta"></div>
+      <button type="button" class="pdf-btn hidden" title="Enregistre cette réponse en PDF">⬇ Télécharger en PDF</button>
     </div>`;
   $("messages").appendChild(el);
+  el.querySelector(".pdf-btn").onclick = () => savePdf(el);
   const view = {
     el,
     thinking(on) { el.querySelector(".mark").classList.toggle("thinking", on); },
@@ -329,7 +356,10 @@ function addAssistantMessage(m) {
       d.classList.toggle("hidden", !t);
       d.querySelector("div").textContent = t;
     },
-    setText(text, final) { renderRich(el.querySelector(".content"), text, final); },
+    setText(text, final) {
+      renderRich(el.querySelector(".content"), text, final);
+      if (final) el.querySelector(".pdf-btn").classList.remove("hidden");
+    },
     setHtml(html) { el.querySelector(".content").innerHTML = html; },
     setSources(blocks) { el.querySelector(".src").innerHTML = sourcesHtml(blocks); },
     setMeta(t) { el.querySelector(".meta").textContent = t; },

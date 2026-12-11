@@ -293,3 +293,26 @@ details.thinking div { white-space: pre-wrap; margin-top: 0.5rem; padding-left: 
 /* Appli installée sur l'écran d'accueil : on laisse de la place à la barre du bas (iPhone). */
 .composer-wrap { padding-bottom: max(0.8rem, env(safe-area-inset-bottom)); }
 .sidebar { padding-bottom: max(0.7rem, env(safe-area-inset-bottom)); }
+
+/* ===== Télécharger une réponse en PDF ===== */
+.pdf-btn { margin-top: 0.5rem; font: inherit; font-size: 0.78rem; color: var(--sage-d); background: var(--cream); border: 1px solid var(--line); border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer; transition: border-color 0.2s, transform 0.2s; }
+.pdf-btn:hover { border-color: var(--leaf); transform: translateY(-1px); }
+.print-area { display: none; }
+@media print {
+  @page { margin: 16mm 15mm; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body.printing > :not(.print-area) { display: none !important; }
+  body.printing > .print-area { display: block; color: #111; font-size: 11pt; }
+  .print-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #bbb; padding-bottom: 6pt; margin-bottom: 12pt; font-size: 9pt; color: #555; }
+  .print-head strong { font-family: var(--d); font-size: 12pt; color: #111; }
+  .print-q { font-family: var(--d); font-weight: 600; font-size: 13pt; margin: 0 0 12pt; white-space: pre-wrap; }
+  .print-area .answer { line-height: 1.55; }
+  .print-area .answer table { display: table; width: 100%; overflow: visible; }
+  .print-area .answer pre { white-space: pre-wrap; word-break: break-word; background: #f3f3f3; color: #111; border: 1px solid #ddd; }
+  .print-area .answer .katex-display { overflow: visible; }
+  .print-area h1, .print-area h2, .print-area h3 { break-after: avoid; }
+  .print-area tr, .print-area pre, .print-area blockquote, .print-area .katex-display { break-inside: avoid; }
+  .print-area .source, .print-area th, .print-area .quiz { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-area li { margin: 0.3em 0; }
+  .print-area button { display: none; }
+}
